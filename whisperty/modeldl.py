@@ -25,6 +25,8 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
+from . import cohere
+
 logger = logging.getLogger(__name__)
 
 # Tailles téléchargeables automatiquement (miroir de faster_whisper.utils._MODELS).
@@ -64,12 +66,18 @@ def model_size_name(model: object) -> str:
 
 def is_downloadable(size: str) -> bool:
     """True si ``size`` est une taille connue, téléchargeable automatiquement."""
-    return size in _KNOWN_SIZES
+    return size == cohere.NAME or size in _KNOWN_SIZES
 
 
-def approx_size_label(size: str) -> str:
-    """Poids humain du téléchargement (« ~1,5 Go », « ~485 Mo ») ; "" si inconnu."""
-    mb = _APPROX_MB.get(size)
+def approx_size_label(size: str, device: str = "cpu") -> str:
+    """Poids humain du téléchargement (« ~1,5 Go », « ~485 Mo ») ; "" si inconnu.
+
+    ``device`` ne compte que pour Cohere, dont les fichiers dépendent du périphérique.
+    """
+    if size == cohere.NAME:
+        mb = round(sum(v.size for v in cohere.variants_for(device)) / 1e6)
+    else:
+        mb = _APPROX_MB.get(size)
     if not mb:
         return ""
     if mb < 1000:
@@ -130,6 +138,7 @@ class _Downloader(_DownloadState):
         size: str,
         dest_root: Path,
         on_success: Optional[Callable[[str, Path], None]] = None,
+        device: str = "cpu",
     ) -> dict:
         """Lance le téléchargement de la taille ``size`` vers ``dest_root``. Non bloquant.
 
@@ -147,8 +156,9 @@ class _Downloader(_DownloadState):
         with self._lock:
             if self._state == "running":
                 return {"ok": True, "state": "running", "message": self._message}
-            target = Path(dest_root) / f"faster-whisper-{size}"
-            label = approx_size_label(size)
+            folder = cohere.DIR_NAME if size == cohere.NAME else f"faster-whisper-{size}"
+            target = Path(dest_root) / folder
+            label = approx_size_label(size, device)
             self._state = "running"
             self._message = (
                 f"Téléchargement du modèle « {size} »"
@@ -159,7 +169,7 @@ class _Downloader(_DownloadState):
             message = self._message
         try:
             threading.Thread(
-                target=self._run, args=(size, target, on_success),
+                target=self._run, args=(size, target, on_success, device),
                 daemon=True, name="model-download",
             ).start()
         except RuntimeError:
@@ -169,7 +179,8 @@ class _Downloader(_DownloadState):
         return {"ok": True, "state": "running", "message": message}
 
     def _run(
-        self, size: str, target: Path, on_success: Optional[Callable[[str, Path], None]]
+        self, size: str, target: Path, on_success: Optional[Callable[[str, Path], None]],
+        device: str = "cpu",
     ) -> None:
         # Lève la garde hors-ligne (HF_HUB_OFFLINE…) LE TEMPS de ce téléchargement
         # explicite ; le prochain chargement de modèle la repose selon la config
@@ -189,9 +200,12 @@ class _Downloader(_DownloadState):
         logger.info("Téléchargement du modèle « %s » vers %s…", size, target)
         try:
             target.mkdir(parents=True, exist_ok=True)
-            download_model(size, output_dir=str(target), local_files_only=False)
-            if not (target / "model.bin").is_file():
-                raise RuntimeError("model.bin absent après le téléchargement")
+            if size == cohere.NAME:
+                cohere.download(target, device)
+            else:
+                download_model(size, output_dir=str(target), local_files_only=False)
+                if not (target / "model.bin").is_file():
+                    raise RuntimeError("model.bin absent après le téléchargement")
             # Métadonnées internes huggingface_hub inutiles à l'inférence.
             shutil.rmtree(target / ".cache", ignore_errors=True)
         except Exception as exc:  # noqa: BLE001 — reformulé en message actionnable
@@ -398,10 +412,11 @@ def download_running() -> bool:
 
 
 def start_download(
-    size: str, dest_root: Path, on_success: Optional[Callable[[str, Path], None]] = None
+    size: str, dest_root: Path, on_success: Optional[Callable[[str, Path], None]] = None,
+    device: str = "cpu",
 ) -> dict:
     """Lance le téléchargement opt-in du modèle (bannière du dashboard). Non bloquant."""
-    return _downloader.start(size, dest_root, on_success)
+    return _downloader.start(size, dest_root, on_success, device)
 
 
 def status() -> dict:

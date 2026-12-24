@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = loopback.SAMPLE_RATE  # 16 kHz
 
+# Durée (s) sans aucun son depuis le début de la session avant de prévenir l'utilisateur.
+NO_SOUND_DELAY = 10.0
+_NO_SOUND = object()  # marqueur en file : le worker émet l'avertissement
+
 
 class _Segmenter:
     """Découpe un flux audio en segments aux frontières de silence (logique pure).
@@ -53,6 +57,7 @@ class _Segmenter:
         self.vad_threshold = vad_threshold
         self.silence_duration = silence_duration
         self.max_segment = max_segment
+        self.heard_sound = False  # vrai dès le premier son de la SESSION (jamais remis à zéro)
         self._reset()
 
     def _reset(self) -> None:
@@ -71,6 +76,7 @@ class _Segmenter:
         self._seg_len += duration
         if rms >= self.vad_threshold:
             self._had_speech = True
+            self.heard_sound = True
             self._silence_run = 0.0
         else:
             self._silence_run += duration
@@ -104,12 +110,15 @@ class LiveTranscriber:
         on_segment: Optional[Callable[[str, str], None]] = None,
         on_finished: Optional[Callable[[dict], None]] = None,
         transcript_prefix: str = "live",
+        on_no_sound: Optional[Callable[[], None]] = None,
     ) -> None:
         self._config = config
         self.cfg = config.live
         self.transcriber = transcriber
         self._on_segment = on_segment
         self._on_finished = on_finished
+        self._on_no_sound = on_no_sound
+        self._heard_sound = False
         self._transcript_prefix = transcript_prefix or "live"
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
@@ -138,6 +147,7 @@ class LiveTranscriber:
         self._segments = []
         self._notes = []
         self._error = None
+        self._heard_sound = False
         try:
             self._thread = threading.Thread(
                 target=self._run, args=(device_spec,), daemon=True
@@ -203,11 +213,13 @@ class LiveTranscriber:
             SAMPLE_RATE, self.cfg.vad_threshold, self.cfg.silence_duration, self.cfg.max_segment
         )
         block_frames = max(1, int(SAMPLE_RATE * self.cfg.block_duration))
-        seg_queue: "queue.Queue[Optional[np.ndarray]]" = queue.Queue()
+        seg_queue: "queue.Queue" = queue.Queue()
         worker = threading.Thread(
             target=self._transcribe_loop, args=(seg_queue,), daemon=True
         )
         worker.start()
+        captured = 0.0  # secondes captées
+        warned = False
         try:
             while not self._stop.is_set():
                 try:
@@ -218,6 +230,12 @@ class LiveTranscriber:
                 completed = segmenter.push(block)
                 if completed is not None:
                     seg_queue.put(completed)
+                self._heard_sound = segmenter.heard_sound
+                captured += len(block) / SAMPLE_RATE
+                if not warned and not self._heard_sound and captured >= NO_SOUND_DELAY:
+                    warned = True
+                    # Par le worker : la notification tray peut bloquer la capture.
+                    seg_queue.put(_NO_SOUND)
             # Vide le segment en cours à l'arrêt (mis en file avant la sentinelle :
             # il sera bien transcrit par le worker avant l'arrêt de ce dernier).
             final = segmenter.flush_final()
@@ -226,6 +244,14 @@ class LiveTranscriber:
         finally:
             seg_queue.put(None)  # sentinelle : termine la boucle du worker
             worker.join()        # attend la transcription des segments déjà capturés
+
+    def _warn_no_sound(self) -> None:
+        logger.info("Live : aucun son capté depuis %.0f s.", NO_SOUND_DELAY)
+        if self._on_no_sound is not None:
+            try:
+                self._on_no_sound()
+            except Exception:  # noqa: BLE001 — un avertissement ne coupe pas la capture
+                logger.exception("on_no_sound a levé une exception")
 
     def _transcribe_loop(self, seg_queue: "queue.Queue") -> None:
         """Thread worker : transcrit les segments capturés sans bloquer la capture.
@@ -237,6 +263,9 @@ class LiveTranscriber:
             audio = seg_queue.get()
             if audio is None:
                 break
+            if audio is _NO_SOUND:
+                self._warn_no_sound()
+                continue
             self._handle_segment(audio)
 
     def _handle_segment(self, audio: np.ndarray) -> None:
@@ -359,6 +388,7 @@ class LiveTranscriber:
             "notes": note_count,
             "path": str(path) if path is not None else None,
             "error": self._error,
+            "heard_sound": self._heard_sound,
         }
         callback = self._on_finished
         try:

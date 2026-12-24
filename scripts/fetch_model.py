@@ -8,7 +8,7 @@ cible fonctionne alors 100 % hors-ligne (config ``model: models/faster-whisper-<
 Le modèle est copié depuis le cache Hugging Face s'il est déjà présent (aucun
 téléchargement) ; sinon il est téléchargé UNE fois (seule exception réseau du projet).
 
-    python scripts/fetch_model.py                 # « medium » dans models/
+    python scripts/fetch_model.py                 # Cohere 2, versions GPU et CPU
     python scripts/fetch_model.py --model small   # autre taille
     python scripts/fetch_model.py --offline       # échoue si absent du cache (pas de réseau)
 
@@ -17,6 +17,7 @@ Tailles : tiny | base | small | medium | large-v3 | turbo … (cf. faster_whispe
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -37,7 +38,29 @@ def _safe_name(size: str) -> str:
     return f"faster-whisper-{base}" if not base.startswith("faster-") else base
 
 
+def fetch_cohere(out_dir: Path, offline: bool) -> Path:
+    """Récupère les DEUX versions (GPU et CPU) de Cohere Transcribe 2."""
+    sys.path.insert(0, str(ROOT))
+    from whisperty import cohere
+
+    target = out_dir / cohere.DIR_NAME
+    source = ROOT / "models" / cohere.DIR_NAME
+    for variant in cohere.variants_for("cuda"):
+        # Déjà présent dans le dépôt (models/) : copie locale, sans téléchargement.
+        if (source / variant.file).is_file() and not (target / variant.file).is_file():
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / variant.file, target / variant.file)
+        if offline and not cohere._installed(target / variant.file, variant):
+            raise SystemExit(f"Échec : {variant.file} absent ou incomplet (mode --offline).")
+    cohere.download(target, "cuda")
+    shutil.rmtree(target / ".cache", ignore_errors=True)
+    print(f"OK — Cohere Transcribe 2 (GPU et CPU) prêt dans {target}.")
+    return target
+
+
 def fetch(size: str, out_dir: Path, offline: bool) -> Path:
+    if size == "cohere":
+        return fetch_cohere(out_dir, offline)
     try:
         from faster_whisper.utils import download_model
     except ImportError as exc:  # pragma: no cover
@@ -61,8 +84,6 @@ def fetch(size: str, out_dir: Path, offline: bool) -> Path:
     # on les retire pour ne pas alourdir le bundle / l'installeur.
     cache = target / ".cache"
     if cache.is_dir():
-        import shutil
-
         shutil.rmtree(cache, ignore_errors=True)
     size_mb = sum(f.stat().st_size for f in target.rglob("*") if f.is_file()) / 1e6
     print(f"OK — modèle prêt ({size_mb:.0f} Mo).")
@@ -72,7 +93,7 @@ def fetch(size: str, out_dir: Path, offline: bool) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Stage un modèle faster-whisper local.")
-    parser.add_argument("--model", default="medium", help="Taille/id du modèle (défaut: medium).")
+    parser.add_argument("--model", default="cohere", help="cohere (GPU et CPU) ou taille Whisper.")
     parser.add_argument(
         "--out", default=str(ROOT / "models"), help="Dossier de sortie (défaut: ./models)."
     )

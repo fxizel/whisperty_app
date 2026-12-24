@@ -34,6 +34,12 @@ def com_initialized() -> Iterator[None]:
     if sys.platform != "win32":
         yield
         return
+    # AVANT CoInitializeEx : à son premier import, soundcard initialise COM lui-même et
+    # prend « déjà initialisé » (S_FALSE) pour une erreur, donc pour un paquet absent.
+    try:
+        _soundcard()
+    except SoundcardUnavailableError:
+        pass  # signalé par l'appelant, qui réimporte
     import ctypes
 
     ole32 = ctypes.windll.ole32

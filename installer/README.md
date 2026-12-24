@@ -22,17 +22,18 @@ dépendances natives + `config.yaml`/`dictionary.txt` éditables à côté de l'
 
 | Commande | Résultat |
 |----------|----------|
-| `.\scripts\build.ps1` | Bundle le modèle de `config.yaml` (`medium`) → **100 % hors-ligne** |
+| `.\scripts\build.ps1` | Bundle le modèle de `config.yaml` (`cohere`, versions GPU et CPU) → **100 % hors-ligne** |
 | `.\scripts\build.ps1 -Model small` | Bundle `small` (installeur plus léger, ~0,5 Go) |
 | `.\scripts\build.ps1 -NoModel` | **Sans** modèle → installeur minimal ; modèle téléchargé au 1er lancement |
 
 - Installe automatiquement PyInstaller dans le venv s'il manque.
 - Quand un modèle est bundlé : `config.yaml` est patché vers `model: models/faster-whisper-<taille>`
   et `local_files_only: true` (zéro réseau à l'usage).
+  (ou `model: cohere`, qui désigne les deux versions de Cohere)
 - Sans modèle : `local_files_only` passe à `false` pour autoriser le **seul** téléchargement
   initial (le modèle s'installe dans le cache utilisateur au premier lancement).
 
-> Pré-stager un modèle séparément : `python scripts\fetch_model.py --model medium`
+> Pré-stager un modèle séparément : `python scripts\fetch_model.py --model cohere`
 > (copie depuis le cache Hugging Face s'il est déjà présent ; sinon le télécharge une fois).
 
 ## 2. Construire l'installeur — `scripts\make_installer.ps1`

@@ -95,7 +95,7 @@
           <div class="k">Modèle chargé</div>
           <div class="v"><span id="sb-model">whisper-small</span> · <span id="sb-device">CPU</span></div>
         </div>
-        <div class="app-version" id="app-version" title="Version de l'application">v1.0.0</div>
+        <div class="app-version" id="app-version" title="Version de l'application">v1.1.0</div>
       </div>
     </div>
 
@@ -190,7 +190,7 @@
               <span class="field-label">Préréglages</span>
               <div id="preset-opts" style="display:flex; flex-wrap:wrap; gap:6px;">
                 <button class="seg soft" type="button" data-preset="rapide" title="Modèle base, calcul int8 — latence minimale"><span>Rapide</span></button>
-                <button class="seg soft" type="button" data-preset="equilibre" title="Modèle medium, calcul int8 — bon compromis vitesse/qualité"><span>Équilibré</span></button>
+                <button class="seg soft" type="button" data-preset="equilibre" title="Cohere 2 — version GPU ou CPU selon le périphérique choisi"><span>Équilibré</span></button>
                 <button class="seg soft" type="button" data-preset="precis" title="Modèle large-v3 — qualité maximale (float16 si CUDA est sélectionné)"><span>Précis</span></button>
               </div>
               <div style="margin-top:6px; font-size:11.5px; line-height:1.5; color:var(--dim);">Un préréglage remplit les champs ci-dessous ; cliquez « Enregistrer » pour l'appliquer.</div>
@@ -201,7 +201,7 @@
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
               <label style="display:block;"><span class="field-label">Périphérique</span>
-                <div class="select-wrap"><select id="cfg-device"><option value="CPU">CPU</option><option value="CUDA">CUDA (GPU)</option></select><span class="chev">▼</span></div>
+                <div class="select-wrap"><select id="cfg-device"><option value="CPU">CPU</option><option value="CUDA">GPU</option></select><span class="chev">▼</span></div>
               </label>
               <label style="display:block;"><span class="field-label">Langue</span>
                 <div class="select-wrap"><select id="cfg-langue"><option value="fr">Français</option><option value="en">Anglais</option><option value="auto">Détection auto</option></select><span class="chev">▼</span></div>
@@ -367,7 +367,7 @@
 
         <!-- Barre d'enregistrement -->
         <div class="save-bar">
-          <span class="config-version" id="config-version" title="Version de l'application">Whisperty v1.0.0</span>
+          <span class="config-version" id="config-version" title="Version de l'application">Whisperty v1.1.0</span>
           <span class="saved-note" id="saved-note" style="display:none;">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#4ade80" stroke-width="1.6"><path d="M2.5 7.5l3 3 6-7"/></svg>Configuration enregistrée
           </span>
@@ -393,7 +393,7 @@
 
         <!-- Termes favorisés (hotwords) -->
         <div class="accordion open" data-acc="hotwords">
-          <button class="acc-head"><span class="t"><span class="name">Termes favorisés</span><span class="desc">Mots/acronymes que Whisper doit privilégier</span></span>
+          <button class="acc-head"><span class="t"><span class="name">Termes favorisés</span><span class="desc">Mots/acronymes à privilégier — modèles Whisper seulement, sans effet avec Cohere</span></span>
             <svg class="chev" width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3l3.5 3.5L5 10"/></svg>
           </button>
           <div class="acc-body">

@@ -471,7 +471,7 @@ def test_app_model_status_and_download(tmp_path: Path) -> None:
     # start_model_download délègue au module avec la taille normalisée et models/.
     captured: dict = {}
 
-    def fake_start(size, dest, on_success=None):
+    def fake_start(size, dest, on_success=None, device="cpu"):
         captured.update(size=size, dest=Path(dest), cb=on_success)
         return {"ok": True, "state": "running"}
 

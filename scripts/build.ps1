@@ -9,7 +9,7 @@
     dans models\ pour un fonctionnement 100 % hors-ligne sur le PC cible.
 
 .PARAMETER Model
-    Taille du modèle à bundler (tiny|base|small|medium|large-v3|turbo…).
+    Modèle à bundler : cohere (versions GPU et CPU) ou taille Whisper (tiny|base|small|medium|large-v3|turbo…).
     Défaut : la valeur de transcription.model dans config.yaml (si c'est un nom de taille).
 
 .PARAMETER NoModel
@@ -17,7 +17,7 @@
     (config local_files_only passée à false) — seule exception réseau du projet.
 
 .EXAMPLE
-    .\scripts\build.ps1                 # bundle le modèle de config.yaml (medium) — hors-ligne
+    .\scripts\build.ps1                 # bundle le modèle de config.yaml (cohere) — hors-ligne
 .EXAMPLE
     .\scripts\build.ps1 -Model small    # bundle « small » (installeur plus léger)
 .EXAMPLE
@@ -146,9 +146,11 @@ if ($bundleModel) {
     # Nom de dossier : mirroir de scripts/fetch_model.py:_safe_name
     $base = ($bundleModel -split '[\\/]')[-1]
     $folder = if ($base.StartsWith("faster-")) { $base } else { "faster-whisper-$base" }
+    # Cohere est désigné par son nom : l'app choisit la version GPU ou CPU.
+    $modelValue = if ($bundleModel -eq "cohere") { "cohere" } else { "models/$folder" }
     # Pointe la config vers le modèle local + hors-ligne strict (zéro réseau à l'usage).
     Invoke-Checked {
-        & $py -c "from whisperty.configio import update_yaml_file; update_yaml_file(r'$appDir\config.yaml', {'transcription.model':'models/$folder','transcription.local_files_only':True})"
+        & $py -c "from whisperty.configio import update_yaml_file; update_yaml_file(r'$appDir\config.yaml', {'transcription.model':'$modelValue','transcription.local_files_only':True})"
     } "patch config (modèle local)"
 } else {
     Write-Host "Aucun modèle bundlé : téléchargement au 1er lancement." -ForegroundColor Yellow

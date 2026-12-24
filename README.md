@@ -4,7 +4,7 @@
 > propulsée par OpenAI Whisper (`faster-whisper`).
 
 [![CI](https://github.com/fxizel/whisperty_app/actions/workflows/ci.yml/badge.svg)](https://github.com/fxizel/whisperty_app/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
 ![Plateforme](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Confidentialité](https://img.shields.io/badge/100%25-local%20%C2%B7%20z%C3%A9ro%20r%C3%A9seau-2ea44f)
@@ -51,7 +51,9 @@ flowchart LR
 
 **Dictée**
 - 🎙️ Raccourci global configurable : `toggle`, push-to-talk ou double-appui.
-- 🧠 Transcription Whisper locale, **modèle configurable** (base / small / medium / large-v3), CPU ou CUDA.
+- 🧠 Transcription locale par **Cohere Transcribe 2**, en deux versions : complète sur **GPU** (Vulkan),
+  Nano sur **CPU**. Whisper (base / small / medium / large-v3) reste disponible, notamment pour
+  les termes favorisés du dictionnaire, que Cohere ne prend pas en charge.
 - ⌨️ **Injection system-wide** dans l'app active (Ctrl+V robuste pour les accents, frappe en repli).
 - 📖 **Dictionnaire personnalisé** : termes métier favorisés + corrections automatiques —
   géré depuis la fenêtre (appliqué à chaud) ou par simple fichier texte.
@@ -122,9 +124,9 @@ python -m whisperty --config mon.yaml     # configuration personnalisée
 ```
 
 > **Modèle absent au premier lancement ?** Le tableau de bord affiche une bannière
-> « Télécharger » : un clic récupère le modèle (une seule fois, ~1,5 Go pour `medium`),
+> « Télécharger » : un clic récupère le modèle (une seule fois, ~0,5 Go en CPU, ~1,9 Go en GPU),
 > l'installe dans `models/` et repasse l'application en 100 % hors-ligne. Pour le
-> pré-stager en avance de phase : `python scripts\fetch_model.py --model medium`.
+> pré-stager en avance de phase : `python scripts\fetch_model.py --model cohere`.
 
 **3. Dicter**
 
@@ -241,6 +243,7 @@ Pipeline : raccourci → `recorder` → `transcriber` → post-traitement dictio
 | Module (`whisperty/`) | Rôle |
 |------------------------|------|
 | `recorder.py` | Capture micro non bloquante (sounddevice), RMS pour VAD/tray |
+| `cohere.py` | Cohere Transcribe 2 : version GPU ou CPU, repli automatique |
 | `transcriber.py` | Wrapper faster-whisper (modèle configurable, hotwords, garde hors-ligne) |
 | `cuda.py` | Détection GPU/composants CUDA + installation opt-in depuis l'UI |
 | `injector.py` | Injection texte (Ctrl+V par défaut, frappe en repli) |

@@ -251,7 +251,7 @@ const Mock = (() => {
     copy_text: (t) => { try { navigator.clipboard && navigator.clipboard.writeText(t); } catch (e) {} return { ok: true }; },
     win_minimize: () => ({ ok: true }), win_maximize: () => ({ ok: true }), win_close: () => ({ ok: true }),
     win_move: () => ({ ok: true }),
-    get_version: () => ({ version: "1.0.0" }),
+    get_version: () => ({ version: "1.1.0" }),
   };
 })();
 
@@ -559,7 +559,7 @@ async function refreshModelBanner() {
     html = `<span class="mb-ico">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fbbf24" stroke-width="1.5"><path d="M10 3L2.5 16h15z" stroke-linejoin="round"/><line x1="10" y1="8" x2="10" y2="11.5"/><circle cx="10" cy="13.8" r="0.4" fill="#fbbf24"/></svg>
       </span>
-      <span class="mb-text"><b>Le modèle Whisper « ${escapeHtml(s.size || "?")} » n'est pas installé.</b>
+      <span class="mb-text"><b>Le modèle « ${escapeHtml(s.size || "?")} » n'est pas installé.</b>
       <span class="mb-sub">${escapeHtml(sub)}</span></span>${btn}`;
   }
   b.innerHTML = html;
@@ -603,7 +603,7 @@ async function loadDashboard() {
   $("#stat-dur").textContent = d.statsDur || 0;
   $("#stat-trans").textContent = d.statsTrans || 0;
   renderKeys($("#dash-hotkey"), d.combo);
-  $("#sb-model").textContent = "whisper-" + (d.model || "small");
+  $("#sb-model").textContent = d.model === "cohere" ? "cohere-2" : "whisper-" + (d.model || "small");
   $("#sb-device").textContent = d.device || "CPU";
 }
 
@@ -811,7 +811,7 @@ function updateSourceVisibility() {
 }
 
 // ───────────────────────────── Configuration ───────────────────────────────
-const MODELS = ["tiny", "base", "small", "medium", "large-v3"];
+const MODELS = ["cohere", "tiny", "base", "small", "medium", "large-v3"];
 
 // Préréglages de performance (Q-07/RSK-02) : combinaisons taille + compute_type
 // prêtes à l'emploi pour qui ne sait pas les composer. Ils REMPLISSENT les champs
@@ -819,7 +819,7 @@ const MODELS = ["tiny", "base", "small", "medium", "large-v3"];
 // « Précis » ne force pas le périphérique : float16 seulement si CUDA est déjà choisi.
 const PRESETS = {
   rapide:    { model: "base",     compute: () => "int8" },
-  equilibre: { model: "medium",   compute: () => "int8" },
+  equilibre: { model: "cohere",   compute: () => "int8" },
   precis:    { model: "large-v3", compute: () => (ui.cfg.device || "").toUpperCase() === "CUDA" ? "float16" : "int8" },
 };
 
@@ -829,6 +829,7 @@ function applyPreset(name) {
   ui.cfg.model = p.model;
   ui.cfg.compute = p.compute();
   $$("#model-opts .seg").forEach(x => x.classList.toggle("active", x.dataset.model === p.model));
+  refreshGpuStatus();
   syncPresets();
 }
 
@@ -855,6 +856,7 @@ async function loadConfig() {
   $$("#model-opts .seg").forEach(b => b.addEventListener("click", () => {
     ui.cfg.model = b.dataset.model;
     $$("#model-opts .seg").forEach(x => x.classList.toggle("active", x === b));
+    refreshGpuStatus();
     syncPresets();  // une taille choisie à la main peut sortir du préréglage
   }));
   syncPresets();
@@ -1073,6 +1075,14 @@ async function refreshGpuStatus() {
     return;
   }
   box.style.display = "";
+
+  if (ui.cfg.model === "cohere") {  // Vulkan : le pilote graphique suffit
+    btn.style.display = "none";
+    txt.style.color = "var(--muted)";
+    txt.textContent = "Cohere 2 utilise le GPU via le pilote graphique : aucun composant à "
+      + "installer. Sans GPU compatible, la version CPU prend le relais.";
+    return;
+  }
 
   const s = (await call("gpu_status")) || {};
   btn.style.display = "none";

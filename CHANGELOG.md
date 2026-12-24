@@ -4,6 +4,29 @@ Toutes les évolutions notables de Whisperty sont documentées ici. Le format s'
 [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; les versions suivent le
 [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.1.0] — 2026-12-24
+
+### Ajouté
+
+- **Mode Live : message « Aucun son détecté »** quand la sortie écoutée reste muette pendant
+  10 secondes au début de la session, et rappel à l'arrêt.
+
+### Corrigé
+
+- Modes Live et Conférence : selon l'ordre de démarrage, l'application pouvait annoncer à
+  tort que `soundcard` n'était pas installé.
+- La télémétrie Windows d'onnxruntime est désormais coupée avant la détection de parole
+  (la coupure intervenait trop tôt et restait sans effet).
+
+### Modifié
+
+- **Nouveau modèle par défaut : Cohere Transcribe 2**, en deux versions choisies selon le
+  périphérique : complète sur GPU, Nano sur CPU (repli automatique si le GPU manque). Le GPU
+  passe par Vulkan : plus de composants CUDA à installer pour ce modèle. Whisper reste
+  sélectionnable. Une configuration existante n'est pas modifiée par la mise à jour.
+- Limite : les termes favorisés du dictionnaire et `initial_prompt` n'agissent qu'avec
+  Whisper ; les corrections « mauvais => bon » fonctionnent avec les deux.
+
 ## [1.0.0] — 2026-08-14
 
 Première version stable. Le périmètre fonctionnel du dossier de spécifications

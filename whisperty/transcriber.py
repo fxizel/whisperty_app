@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 
+from . import cohere
 from .config import Config, TranscriptionConfig
 from .dictionary import apply_corrections, load_dictionary
 
@@ -172,10 +173,12 @@ def _disable_ort_telemetry() -> None:
     défaut un canal de diagnostic Windows susceptible de remonter des métadonnées
     d'usage à Microsoft. Pas d'appel réseau direct du processus, mais un canal de
     sortie indirect incompatible avec l'esprit de la contrainte cardinale.
-    Best-effort : ne fait rien si onnxruntime n'est pas chargé.
+    L'importe au besoin : faster-whisper ne le charge qu'au premier VAD, trop tard pour
+    une coupure faite au chargement du modèle. Best-effort : ne fait rien s'il est absent.
     """
-    ort = sys.modules.get("onnxruntime")
-    if ort is None:
+    try:
+        import onnxruntime as ort
+    except Exception:  # noqa: BLE001 — absent ou DLL illisible : rien à couper
         return
     try:
         ort.disable_telemetry_events()
@@ -324,13 +327,16 @@ class Transcriber:
         # Défense en profondeur : (dé)pose les variables hors-ligne Hugging Face selon
         # local_files_only, AVANT l'import (voir _set_offline_env — réversible à chaud).
         _set_offline_env(self.cfg.local_files_only)
+        if self.cfg.model == cohere.NAME:
+            self._load_cohere()
+            return
         try:
             from faster_whisper import WhisperModel
         except ImportError as exc:
             raise ModelNotAvailableError(
                 "faster-whisper n'est pas installé : pip install faster-whisper"
             ) from exc
-        _disable_ort_telemetry()  # onnxruntime (VAD Silero) vient d'être importé
+        _disable_ort_telemetry()  # avant le premier VAD (Silero)
 
         # Device/compute EFFECTIFS : repli gracieux sur CPU si CUDA est demandé mais
         # indisponible (cf. _effective_device_compute). On évite ainsi le plantage
@@ -362,6 +368,20 @@ class Transcriber:
                 f"compute_type incompatible. Détail : {exc}"
             ) from exc
         logger.info("Modèle Whisper chargé.")
+
+    def _load_cohere(self) -> None:
+        """Charge Cohere Transcribe 2 (version GPU ou CPU selon ``device``)."""
+        _disable_ort_telemetry()  # avant le premier VAD (Silero)
+        logger.info("Chargement du modèle Cohere Transcribe 2 (%s)…", self.cfg.device)
+        try:
+            model = cohere.CohereModel((self._base_dir or Path()) / "models", self.cfg.device)
+        except Exception as exc:  # noqa: BLE001 — on reformule en erreur claire
+            raise ModelNotAvailableError(
+                f"Impossible de charger le modèle Cohere Transcribe 2. Détail : {exc}"
+            ) from exc
+        self._effective_device = model.device
+        self._model = model
+        logger.info("Modèle Cohere chargé (version %s).", model.device.upper())
 
     def _effective_device_compute(self) -> tuple[str, str]:
         """Device et ``compute_type`` RÉELS du chargement, avec repli gracieux CUDA→CPU.

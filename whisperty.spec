@@ -45,6 +45,9 @@ _OPTIONAL_PACKAGES = {"webview", "pythonnet", "clr_loader"}
 for package in (
     "faster_whisper",
     "ctranslate2",
+    # Moteur de Cohere 2 : les DLL (dont Vulkan) sont chargées dynamiquement.
+    "transcribe_cpp",
+    "transcribe_cpp_native",
     # onnxruntime : VAD Silero de faster-whisper ET backend de diarisation ONNX
     # (CO-19), tous deux importés PARESSEUSEMENT → explicite ici pour que les DLL
     # natives soient embarquées quel que soit le chemin d'import.

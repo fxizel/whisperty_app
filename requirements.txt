@@ -17,6 +17,8 @@ faster-whisper>=1.1.0   # Whisper via CTranslate2 (CPU int8 / CUDA). Embarque Py
                         # -> décodage WAV/MP3/M4A SANS ffmpeg système.
 
 # --- Étape 3 : injection de texte ----------------------------------------------
+transcribe-cpp>=0.6.0,<0.7  # Cohere Transcribe 2 (GPU Vulkan / CPU). 100 % local, aucun
+                        # code réseau. API 0.x instable : version mineure figée.
 pyperclip>=1.8.2        # presse-papiers (injection par collage = robuste UTF-8 FR)
 pynput>=1.7.6           # frappe clavier + écoute du raccourci global
 

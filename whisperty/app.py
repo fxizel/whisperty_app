@@ -22,7 +22,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import feedback, modeldl
+from . import cohere, feedback, modeldl
 from .ai import LocalLLM
 from .conference import ConferenceTranscriber
 from .config import Config
@@ -165,6 +165,7 @@ class WhispertyApp:
             self.transcriber,
             on_finished=self._on_live_finished,
             on_segment=self._on_live_segment,
+            on_no_sound=self._on_live_no_sound,
         )
         # V2 : mode réunion (micro + sortie système simultanés).
         self.conference = ConferenceTranscriber(
@@ -776,10 +777,10 @@ class WhispertyApp:
         size = modeldl.model_size_name(self.config.transcription.model)
         if modeldl.is_downloadable(size):
             return (
-                f"Le modèle Whisper « {size} » n'est pas installé. "
+                f"Le modèle « {size} » n'est pas installé. "
                 "Ouvrez Whisperty pour le télécharger en un clic."
             )
-        return f"Modèle Whisper « {size} » indisponible — détails dans logs/whisperty.log."
+        return f"Modèle « {size} » indisponible — détails dans logs/whisperty.log."
 
     def model_status(self) -> dict:
         """État du modèle pour la bannière du dashboard (échec + téléchargement)."""
@@ -791,7 +792,7 @@ class WhispertyApp:
             "error": error or "",
             "size": size,
             "canDownload": modeldl.is_downloadable(size),
-            "sizeLabel": modeldl.approx_size_label(size),
+            "sizeLabel": modeldl.approx_size_label(size, self.config.transcription.device),
             "download": modeldl.status(),
         }
 
@@ -805,14 +806,16 @@ class WhispertyApp:
         """
         size = modeldl.model_size_name(self.config.transcription.model)
         return modeldl.start_download(
-            size, self.config.resolve("models"), self._on_model_downloaded
+            size, self.config.resolve("models"), self._on_model_downloaded,
+            device=self.config.transcription.device,
         )
 
     def _on_model_downloaded(self, size: str, target: object) -> None:
         """Bascule la config sur le modèle téléchargé et précharge (thread du téléchargement)."""
         from .configio import update_yaml_file
 
-        rel = f"models/faster-whisper-{size}"
+        # Cohere est désigné par son nom : le fichier (GPU/CPU) se déduit du périphérique.
+        rel = size if size == cohere.NAME else f"models/faster-whisper-{size}"
         c = self.config
         c.transcription.model = rel
         c.transcription.local_files_only = True
@@ -1080,6 +1083,14 @@ class WhispertyApp:
         # _on_live_finished (qui reprend le verrou) pour repasser IDLE → pas d'interblocage.
         self.live.stop()
 
+    def _on_live_no_sound(self) -> None:
+        """Rien n'est capté (thread worker, aucun verrou tenu) : session poursuivie."""
+        self._notify_user(
+            "Aucun son détecté sur cette sortie. Le mode Live écoute le son du PC, pas le "
+            "micro : lancez la lecture ou choisissez une autre source.",
+            "warn",
+        )
+
     def _on_live_finished(self, result: dict) -> None:
         """Callback de fin de transcription live (appelé depuis le thread live)."""
         error = result.get("error")
@@ -1112,6 +1123,10 @@ class WhispertyApp:
                 f"Transcription live arrêtée — {count} segment(s){extra} "
                 "copiés dans le presse-papiers.",
                 "info",
+            )
+        elif not result.get("heard_sound", True):
+            self._notify_user(
+                "Transcription live arrêtée — aucun son détecté sur cette sortie.", "warn"
             )
         else:
             self._notify_user("Transcription live arrêtée — aucun texte transcrit.", "warn")

@@ -6,6 +6,17 @@ l'installeur embarque, pour Whisper) et qui restent sur sa machine. Cette page
 documente leur origine et leur licence, l'attribution étant exigée par certaines
 d'entre elles.
 
+## Modèle de transcription par défaut — Cohere Transcribe 2
+
+- Version GPU : [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) ;
+  version CPU : [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano).
+  Publiés par Cohere sous licence **Apache-2.0**.
+- Fichiers quantifiés (GGUF) distribués par
+  [handy-computer](https://huggingface.co/handy-computer), même licence. Révisions
+  épinglées et tailles vérifiées dans `whisperty/cohere.py` ; aucun jeton envoyé.
+- Moteur d'inférence : [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT).
+- Téléchargés à la demande ou embarqués par `scripts/build.ps1`.
+
 ## Modèle de transcription — Whisper (OpenAI) via faster-whisper
 
 - Modèles `faster-whisper-<taille>` distribués par le projet

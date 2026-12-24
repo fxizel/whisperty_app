@@ -12,10 +12,13 @@ audio:
                           # winsound) — false pour un fonctionnement silencieux
 
 transcription:
-  model: medium           # base | small | medium | large-v3  (medium = bon compromis
-                          # précision/vitesse sur CPU pour le français technique)
+  # cohere = Cohere Transcribe 2, en deux versions choisies par `device` :
+  #   cuda -> version complète sur GPU (via Vulkan, sans composant CUDA) ; cpu -> Nano.
+  #   N'utilise ni initial_prompt, ni les termes favorisés, ni compute_type/beam_size.
+  # Whisper : base | small | medium | large-v3 | large-v3-turbo
+  model: cohere
   language: fr            # langue forcée (fr) ; null = détection automatique
-  device: cuda # cpu | cuda
+  device: cuda            # cpu | cuda (= GPU)
   compute_type: int8      # int8 (CPU) | float16 (CUDA) | int8_float16
   beam_size: 5
   local_files_only: true  # 100 % hors-ligne (défaut). Passer à false UNE fois pour

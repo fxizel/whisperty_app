@@ -42,6 +42,7 @@ l'application active). L'état (idle / rec / processing) est reflété par le **
 |------------------------|------|------|
 | `recorder.py` | Capture micro non bloquante (sounddevice), RMS pour VAD/tray, WAV PCM16, thread-safe | fait |
 | `transcriber.py` | Wrapper faster-whisper (modèle configurable, hotwords, garde hors-ligne, DLL CUDA + repli CPU) | fait |
+| `cohere.py` | Cohere Transcribe 2 : version GPU (Vulkan) ou CPU (Nano), même interface que `WhisperModel` | fait |
 | `cuda.py` | Détection GPU/composants CUDA + installation **opt-in** des wheels nvidia (cuBLAS/cuDNN) | fait |
 | `injector.py` | Injection texte (collage Ctrl+V par défaut, frappe en repli) | fait |
 | `feedback.py` | Retour sonore local de la dictée (winsound, opt-out `audio.sound_feedback`, aucun verrou) | fait |
@@ -212,8 +213,14 @@ l'application active). L'état (idle / rec / processing) est reflété par le **
 
 - **Audio** : Whisper exige 16 kHz mono float32. `recorder` rééchantillonne si le micro
   n'expose pas 16 kHz (soxr, repli interpolation NumPy).
-- **GPU** : CTranslate2 ne supporte que **CPU et CUDA**. Pas de DirectML — ne pas le proposer
+- **GPU (Whisper)** : CTranslate2 ne supporte que **CPU et CUDA**. Pas de DirectML — ne pas le proposer
   pour AMD/Intel ; sur ces GPU, rester en CPU int8 (ou envisager whisper.cpp/Vulkan).
+- **Cohere Transcribe 2 (`cohere.py`, modèle par défaut)** : `model: cohere` désigne une PAIRE de
+  fichiers dans `models/cohere-transcribe-2.0/`, choisie par `device` (`cuda` = GPU via Vulkan,
+  `cpu` = Nano). La valeur `cohere` n'est jamais remplacée par un chemin. GPU absent/en échec →
+  version CPU ; fichier manquant → `ModelNotAvailableError` (bannière). Le VAD est OBLIGATOIRE
+  avant Nano (il invente du texte sur du silence). Ni hotwords ni `initial_prompt`.
+  `CohereModel._lock` est un verrou feuille.
 - **CUDA (composants + repli, `cuda.py`)** : en mode CUDA, CTranslate2 charge cuBLAS/cuDNN
   (wheels pip `nvidia-cublas-cu12`/`nvidia-cudnn-cu12`) **paresseusement au 1er encodage**.
   ⚠️ Sur Windows ces DLL ne sont PAS trouvées par défaut (dossier `nvidia/*/bin` hors PATH) ET
